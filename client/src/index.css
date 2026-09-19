@@ -1,0 +1,156 @@
+@import url("https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap");
+@import "tailwindcss";
+
+/* ---------------------------
+   StackForge Theme
+---------------------------- */
+
+:root {
+  /* Brand */
+  --primary: #4f7cff;
+  --secondary: #7c4dff;
+
+  /* Backgrounds */
+  --background: #060816;
+  --surface: #0b1020;
+  --card: #111827;
+
+  /* UI */
+  --border: #1f2a44;
+
+  /* Text */
+  --text: #f8fafc;
+  --muted: #94a3b8;
+}
+
+/* ---------------------------
+   Global Styles
+---------------------------- */
+
+* {
+  font-family: "Geist", sans-serif;
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+
+  /* Firefox */
+  scrollbar-width: none;
+}
+
+body {
+  min-height: 100vh;
+  background: var(--background);
+  color: var(--text);
+  overflow-x: hidden;
+  position: relative;
+
+  /* IE & old Edge */
+  -ms-overflow-style: none;
+
+  @apply antialiased;
+}
+
+/* ---------------------------
+   Hide Scrollbar
+---------------------------- */
+
+/* Chrome, Edge, Safari */
+::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* ---------------------------
+   Global Background
+---------------------------- */
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+
+  background:
+    radial-gradient(
+      circle at 15% 15%,
+      rgba(79, 124, 255, 0.18),
+      transparent 30%
+    ),
+    radial-gradient(
+      circle at 85% 80%,
+      rgba(124, 77, 255, 0.18),
+      transparent 30%
+    ),
+    radial-gradient(
+      circle at 50% 50%,
+      rgba(79, 124, 255, 0.05),
+      transparent 55%
+    ),
+    var(--background);
+}
+
+/* Optional noise overlay */
+
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+
+  background-image: linear-gradient(
+    rgba(255, 255, 255, 0.015),
+    rgba(255, 255, 255, 0.015)
+  );
+
+  opacity: 0.35;
+}
+
+/* ---------------------------
+   Selection
+---------------------------- */
+
+::selection {
+  background: var(--primary);
+  color: white;
+}
+
+/* ---------------------------
+   Inputs
+---------------------------- */
+
+input,
+textarea {
+  color: var(--text);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+}
+
+/* ---------------------------
+   Tailwind Base
+---------------------------- */
+
+@layer base {
+  button {
+    @apply cursor-pointer;
+  }
+}
+
+/* ---------------------------
+   Utility
+---------------------------- */
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
