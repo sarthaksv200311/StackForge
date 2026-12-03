@@ -8,6 +8,11 @@ import {
   UserIcon,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { createLogger } from "../lib/logger";
+import api from "@/configs/axios";
+import { toast } from "sonner";
+
+const log = createLogger("Sidebar");
 
 interface SidebarProps {
   isMenuOpen: boolean;
@@ -26,15 +31,68 @@ const Sidebar = ({
 }: SidebarProps) => {
   const messageRef = useRef<HTMLDivElement>(null);
   const [input, setInput] = useState("");
+  const fetchProject = async () => {
+    try {
+      const { data } = await api.get(`/api/user/project/${project.id}`);
+      setProject(data.project);
+    } catch (error: any) {
+      log.error("Project fetch failed", error?.response?.data ?? error);
+      toast.error(error?.response?.data?.message || error.message);
+    }
+  };
 
-  const handleRollback = async (versionId: string) => {};
+  const handleRollback = async (versionId: string) => {
+    try {
+      const confirm = window.confirm(
+        "Are you sure you want to rollback to this version ?",
+      );
+      if (!confirm) return;
+      setIsGenerating(true);
+      const { data } = await api.get(
+        `/api/project/rollback/${project.id}/${versionId}`,
+      );
+      const { data: data2 } = await api.get(`/api/user/project/${project.id}`);
+      toast.success(data.message);
+      setProject(data2.project);
+      setIsGenerating(false);
+    } catch (error: any) {
+      setIsGenerating(false)
+      toast.error(error?.response?.data?.message || error.message)
+    }
+  };
 
   const handleRevisions = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsGenerating(true);
-    setTimeout(() => {
+    if (!input.trim()) {
+      log.warn("Revision blocked: empty message");
+      return toast.error("Please enter a message");
+    }
+    log.info("Revision submitted", {
+      projectId: project.id,
+      messageLength: input.length,
+    });
+    let interval: ReturnType<typeof setInterval> | undefined;
+    try {
+      setIsGenerating(true);
+      // Poll so new conversation messages show up while the server works
+      interval = setInterval(() => {
+        fetchProject();
+      }, 10000);
+
+      // The server expects { message } in the body, and the request must be awaited
+      const { data } = await api.post(`/api/project/revision/${project.id}`, {
+        message: input,
+      });
+      toast.success(data.message);
+      setInput("");
+      await fetchProject();
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || error.message);
+      log.error("Revision failed", error?.response?.data ?? error);
+    } finally {
+      clearInterval(interval);
       setIsGenerating(false);
-    }, 3000);
+    }
   };
 
   useEffect(() => {

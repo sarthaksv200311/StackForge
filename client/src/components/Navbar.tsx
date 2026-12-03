@@ -1,10 +1,38 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { assets } from "../assets/assets";
 import { Link, useNavigate } from "react-router-dom";
+import { authClient } from "@/lib/auth-client";
+import { UserButton } from "@daveyplate/better-auth-ui";
+import api from "@/configs/axios";
+import { toast } from "sonner";
+import { createLogger, describeError } from "@/lib/logger";
+
+const log = createLogger("Navbar");
 
 const Navbar = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const navigate = useNavigate();
+  const [credits, setCredits] = useState(0);
+
+  const { data: session } = authClient.useSession();
+
+  const getCredits = async () => {
+    try {
+      const { data } = await api.get("/api/user/credits");
+      log.debug("Credits loaded", { credits: data.credits });
+      setCredits(data.credits);
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || error.message);
+      log.error("Failed to load credits", describeError(error));
+    }
+  };
+
+  useEffect(() => {
+    log.debug("Session changed", { signedIn: Boolean(session?.user) });
+    if (session?.user) {
+      getCredits();
+    }
+  }, [session?.user]);
 
   return (
     <>
@@ -37,12 +65,21 @@ const Navbar = () => {
         </div>
 
         <div className="flex items-center gap-3">
-          <button
-            onClick={() => navigate("/auth/signin")}
-            className="px-6 py-1.5 max-sm:text-sm bg-gradient-to-r from-[#4F7CFF] to-[#7C4DFF] active:scale-95 hover:opacity-90 transition rounded"
-          >
-            Get started
-          </button>
+          {!session?.user ? (
+            <button
+              onClick={() => navigate("/auth/signin")}
+              className="px-6 py-1.5 max-sm:text-sm bg-gradient-to-r from-[#4F7CFF] to-[#7C4DFF] active:scale-95 hover:opacity-90 transition rounded"
+            >
+              Get started
+            </button>
+          ) : (
+            <>
+              <button className="bg-white/10 px-5 py-1.5 text-xs sm:text-sm border text-gray-200 rounded-full">
+                Credits : <span className="text-indigo-300">{credits}</span>
+              </button>
+              <UserButton size="icon" />
+            </>
+          )}
 
           <button
             id="open-menu"

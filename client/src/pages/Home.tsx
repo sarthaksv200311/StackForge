@@ -1,24 +1,50 @@
+import api from "@/configs/axios";
+import { authClient } from "@/lib/auth-client";
 import { Loader2Icon } from "lucide-react";
 import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
+import { createLogger, describeError } from "@/lib/logger";
+
+const log = createLogger("Home");
 
 const Home = () => {
+  const { data: session } = authClient.useSession();
+  const navigate = useNavigate();
+
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
 
   const onSubmitHandler = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    setLoading(true);
+    try {
+      if (!session?.user) {
+        log.warn("Submit blocked: user not signed in");
+        return toast.error("Please sign in to create a project");
+      } else if (!input.trim()) {
+        log.warn("Submit blocked: empty prompt");
+        return toast.error("Please enter a message");
+      }
 
-    // Simulate API call
-    setTimeout(() => {
+      setLoading(true);
+      log.info("Creating project", { promptLength: input.length });
+      const { data } = await api.post("/api/user/project", {
+        initial_prompt: input,
+      });
+
       setLoading(false);
-    }, 3000);
+      log.info("Project created, navigating", { projectId: data.projectId });
+      navigate(`/projects/${data.projectId}`);
+    } catch (error: any) {
+      setLoading(false);
+      toast.error(error?.response?.data?.message || error.message);
+      log.error("Create project failed", describeError(error));
+    }
   };
 
   return (
     <section className="relative flex flex-col items-center text-white text-sm pb-20 px-4 font-poppins overflow-hidden">
-
       {/* Background Glow */}
       <div className="absolute inset-0 -z-10 bg-[#060816]">
         <div className="absolute top-10 left-[-150px] h-[420px] w-[420px] rounded-full bg-[#4F7CFF]/20 blur-[120px]" />
@@ -83,9 +109,7 @@ const Home = () => {
           value={input}
         />
 
-        <button
-          className="ml-auto flex items-center gap-2 bg-gradient-to-r from-[#4F7CFF] to-[#7C4DFF] rounded-md px-4 py-2 hover:shadow-lg hover:shadow-[#4F7CFF]/20 transition-all"
-        >
+        <button className="ml-auto flex items-center gap-2 bg-gradient-to-r from-[#4F7CFF] to-[#7C4DFF] rounded-md px-4 py-2 hover:shadow-lg hover:shadow-[#4F7CFF]/20 transition-all">
           {!loading ? (
             "Create with AI"
           ) : (

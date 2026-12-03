@@ -14,17 +14,22 @@ import {
   TabletIcon,
   XIcon,
 } from "lucide-react";
-import {
-  dummyConversations,
-  dummyProjects,
-  dummyVersion,
-} from "../assets/assets";
 import Sidebar from "../components/Sidebar";
-import { ProjectPreview, type ProjectPreviewRef } from "../components/ProjectPreview";
+import {
+  ProjectPreview,
+  type ProjectPreviewRef,
+} from "../components/ProjectPreview";
+import { toast } from "sonner";
+import api from "@/configs/axios";
+import { authClient } from "@/lib/auth-client";
+import { createLogger, describeError } from "@/lib/logger";
+
+const log = createLogger("Projects");
 
 const Projects = () => {
   const { projectId } = useParams();
   const navigate = useNavigate();
+  const { data: session, isPending } = authClient.useSession();
 
   const [project, setProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState(true);
@@ -36,29 +41,111 @@ const Projects = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  const previewRef = useRef<ProjectPreviewRef>(null)
+  const previewRef = useRef<ProjectPreviewRef>(null);
 
   const fetchProject = async () => {
-    const project = dummyProjects.find((project) => project.id === projectId);
-    setTimeout(() => {
-      if (project) {
-        setProject({
-          ...project,
-          conversation: dummyConversations,
-          versions: dummyVersion,
-        });
-        setLoading(false);
-        setIsGenerating(project.current_code ? false : true);
-      }
-    }, 2000);
+    try {
+      log.debug("Fetching project", { projectId });
+      const { data } = await api.get(`/api/user/project/${projectId}`);
+      log.info("Project loaded", {
+        projectId,
+        hasCode: Boolean(data.project?.current_code),
+        conversations: data.project?.conversation?.length,
+        versions: data.project?.versions?.length,
+      });
+      setProject(data.project);
+      setIsGenerating(data.project.current_code ? false : true);
+      setLoading(false);
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || error.message);
+      log.error("Failed to fetch project", {
+        projectId,
+        ...describeError(error),
+      });
+    }
   };
 
-  const saveProject = async () => {};
-  const downloadCode = async () => {};
-  const togglePublish = async () => {};
+  const saveProject = async () => {
+    if (!previewRef.current) return;
+    const code = previewRef.current.getCode();
+    if (!code) return;
+    setIsSaving(true);
+    try {
+      const { data } = await api.put(`/api/project/save/${projectId}`, {
+        code,
+      });
+      toast.success(data.message);
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || error.message);
+      console.log(error);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  //download code(index.html)
+  const downloadCode = () => {
+    const code = previewRef.current?.getCode() || project?.current_code;
+
+    if (!code) return;
+
+    const element = document.createElement("a");
+
+    const file = new Blob([code], {
+      type: "text/html",
+    });
+
+    const url = URL.createObjectURL(file);
+
+    element.href = url;
+    element.download = "index.html";
+
+    document.body.appendChild(element);
+    element.click();
+
+    element.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  
+  const togglePublish = async () => {
+    try {
+      const { data } = await api.get(`/api/user/publish-toggle/${projectId}`);
+      toast.success(data.message);
+      setProject((prev) =>
+        prev ? { ...prev, isPublished: !prev.isPublished } : null,
+      );
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || error.message);
+      console.log(error);
+    }
+  };
+
   useEffect(() => {
-    fetchProject();
-  }, []);
+    log.debug("Session effect", {
+      isPending,
+      signedIn: Boolean(session?.user),
+      projectId,
+    });
+    if (session?.user) {
+      fetchProject();
+    } else if (!isPending && !session?.user) {
+      log.warn("Not signed in, redirecting to /");
+      navigate("/");
+      toast("Please login to view your projects");
+    }
+  }, [session?.user]);
+
+  useEffect(() => {
+    if (project && !project.current_code) {
+      log.info("Project has no code yet, polling every 10s", { projectId });
+      const intervalId = setInterval(fetchProject, 10000);
+      return () => {
+        log.debug("Stopped polling", { projectId });
+        clearInterval(intervalId);
+      };
+    }
+  }, [project]);
 
   if (loading) {
     return (
@@ -169,7 +256,13 @@ const Projects = () => {
           setIsGenerating={setIsGenerating}
         />
         <div className="flex-1 p-2 pl-0">
-          <ProjectPreview ref={previewRef} project={project} isGenerating={isGenerating} device={device} showEditorPanel={true}/>
+          <ProjectPreview
+            ref={previewRef}
+            project={project}
+            isGenerating={isGenerating}
+            device={device}
+            showEditorPanel={true}
+          />
         </div>
       </div>
     </div>
