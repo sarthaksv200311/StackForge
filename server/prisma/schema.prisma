@@ -35,6 +35,8 @@ model WebsiteProject {
   current_version_index String  @default("")
   userId                String
   isPublished           Boolean @default(false)
+  // What the AI generation is doing right now; the client reads this instead of guessing from current_code
+  generationStatus      GenerationStatus @default(IDLE)
 
   // Relations
   conversation Conversation[]
@@ -43,6 +45,14 @@ model WebsiteProject {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+enum GenerationStatus {
+  IDLE
+  GENERATING
+  STOPPED
+  COMPLETED
+  FAILED
 }
 
 enum Role {

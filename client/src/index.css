@@ -12,47 +12,53 @@
 ---------------------------- */
 
 :root {
+  color-scheme: dark;
+
   /* Brand */
   --primary: #4f7cff;
+  --primary-foreground: #ffffff;
   --secondary: #7c4dff;
+  --secondary-foreground: #ffffff;
 
-  /* Backgrounds */
+  /* Surfaces (darkest to lightest) */
   --background: #060816;
   --surface: #0b1020;
   --card: #111827;
-
-  /* UI */
-  --border: #1f2a44;
+  --muted: #1f2937;
+  --accent: #2b3550;
 
   /* Text */
-  --text: #f8fafc;
-  --muted: #94a3b8;
   --foreground: #f8fafc;
   --card-foreground: #f8fafc;
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  --muted-foreground: #94a3b8;
+  --accent-foreground: #f8fafc;
+
+  /* Overlays (menus, popovers, toasts) */
+  --popover: #0b1020;
+  --popover-foreground: #f8fafc;
+
+  /* Lines, fields, focus */
+  --border: #1f2a44;
+  --input: #1f2a44;
+  --ring: #4f7cff;
+
+  --destructive: #ef4444;
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+
+  --chart-1: #4f7cff;
+  --chart-2: #7c4dff;
+  --chart-3: #38bdf8;
+  --chart-4: #a78bfa;
+  --chart-5: #818cf8;
+
+  --sidebar: #0b1020;
+  --sidebar-foreground: #f8fafc;
+  --sidebar-primary: #4f7cff;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #2b3550;
+  --sidebar-accent-foreground: #f8fafc;
+  --sidebar-border: #1f2a44;
+  --sidebar-ring: #4f7cff;
 }
 
 /* ---------------------------
@@ -74,7 +80,7 @@ html {
 body {
   min-height: 100vh;
   background: var(--background);
-  color: var(--text);
+  color: var(--foreground);
   overflow-x: hidden;
   position: relative;
 
@@ -156,12 +162,12 @@ body::after {
 
 input,
 textarea {
-  color: var(--text);
+  color: var(--foreground);
 }
 
 input::placeholder,
 textarea::placeholder {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 /* ---------------------------
@@ -239,6 +245,7 @@ textarea::placeholder {
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
+  --color-surface: var(--surface);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -248,36 +255,17 @@ textarea::placeholder {
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+/* ---------------------------
+   Brand utilities (blue -> violet)
+---------------------------- */
+
+@utility bg-brand {
+  background-image: linear-gradient(to right, var(--primary), var(--secondary));
+}
+
+@utility text-brand {
+  background-image: linear-gradient(to right, var(--primary), var(--secondary));
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
 }

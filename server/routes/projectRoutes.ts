@@ -8,11 +8,13 @@ import {
   makeRevision,
   rollbackToVersion,
   saveProjectCode,
+  stopProjectGeneration,
 } from "../controllers/projectController.js";
 
 const projectRouter = express.Router();
 
 projectRouter.post("/revision/:projectId", protect, makeRevision);
+projectRouter.post("/stop/:projectId", protect, stopProjectGeneration);
 projectRouter.put("/save/:projectId", protect, saveProjectCode);
 projectRouter.get(
   "/rollback/:projectId/:versionId",

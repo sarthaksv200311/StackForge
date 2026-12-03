@@ -3,12 +3,38 @@ import prisma from "../lib/prisma.js";
 import openai, { AI_MODEL } from "../configs/openai.js";
 import { ENHANCE_REVISION_PROMPT, REVISION_PROMPT } from "../configs/prompts.js";
 import { createLogger } from "../lib/logger.js";
+import { streamCompletion } from "../lib/streamCompletion.js";
+import {
+  endGeneration,
+  isGenerationActive,
+  startGeneration,
+  stopGeneration,
+} from "../lib/generationRegistry.js";
 
 const log = createLogger("projectController");
+
+// Controller Function to stop an in-flight generation (the chat "stop" button)
+export const stopProjectGeneration = async (req: Request, res: Response) => {
+  const userId = req.userId;
+  const projectId = req.params.projectId as string;
+  if (!userId) {
+    return res.status(401).json({ message: "Unauthorised" });
+  }
+  const stopped = stopGeneration(userId, projectId);
+  log.info("stopProjectGeneration", { userId, projectId, stopped });
+  res.json({
+    stopped,
+    message: stopped ? "Generation stopped" : "Nothing to stop",
+  });
+};
 
 // Controller Function to Make Revision
 export const makeRevision = async (req: Request, res: Response) => {
   const userId = req.userId;
+  // Aborted by stopProjectGeneration when the user presses stop
+  let generation: AbortController | undefined;
+  // Only refund in the catch block if the 5 credits were actually taken
+  let creditsDeducted = false;
   try {
     const projectId = req.params.projectId as string;
     const { message } = req.body;
@@ -17,6 +43,22 @@ export const makeRevision = async (req: Request, res: Response) => {
       projectId,
       messageLength: message?.length,
     });
+
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorised" });
+    }
+
+    // One generation per project at a time (a double-click must not start a second, double-charged run)
+    if (isGenerationActive(userId, projectId)) {
+      log.warn("makeRevision: generation already running", { userId, projectId });
+      return res
+        .status(409)
+        .json({ message: "A generation is already running for this project" });
+    }
+
+    // Register right away (before the slow database steps) so the stop button can
+    // reach this request even if it is pressed a moment after sending
+    generation = startGeneration(userId, projectId);
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -52,6 +94,9 @@ export const makeRevision = async (req: Request, res: Response) => {
       return res.status(404).json({ message: "Project not found" });
     }
 
+    // Stop pressed before anything was charged or saved: bail out cleanly
+    generation.signal.throwIfAborted();
+
     await prisma.conversation.create({
       data: {
         role: "user",
@@ -66,25 +111,33 @@ export const makeRevision = async (req: Request, res: Response) => {
         credits: { decrement: 5 },
       },
     });
+    creditsDeducted = true;
+    await prisma.websiteProject.update({
+      where: { id: projectId },
+      data: { generationStatus: "GENERATING" },
+    });
     log.debug("makeRevision: credits deducted, enhancing prompt", {
       projectId,
       currentCodeLength: currentProject.current_code?.length ?? 0,
     });
 
     // Enhance user prompt
-    const promptEnhancePrompt = await openai.chat.completions.create({
-      model: AI_MODEL,
-      messages: [
-        {
-          role: "system",
-          content: ENHANCE_REVISION_PROMPT,
-        },
-        {
-          role: "user",
-          content: `User's request: ${message}`,
-        },
-      ],
-    });
+    const promptEnhancePrompt = await openai.chat.completions.create(
+      {
+        model: AI_MODEL,
+        messages: [
+          {
+            role: "system",
+            content: ENHANCE_REVISION_PROMPT,
+          },
+          {
+            role: "user",
+            content: `User's request: ${message}`,
+          },
+        ],
+      },
+      { signal: generation.signal },
+    );
 
     const enhancedPrompt = promptEnhancePrompt.choices[0].message.content;
     log.debug("makeRevision: prompt enhanced", {
@@ -115,9 +168,9 @@ export const makeRevision = async (req: Request, res: Response) => {
       model: AI_MODEL,
       currentCodeLength: currentProject.current_code?.length ?? 0,
     });
-    const codeGenerationResponse = await openai.chat.completions.create({
-      model: AI_MODEL,
-      messages: [
+    // Streamed: a full page takes minutes on free models, which a fixed request timeout can't allow
+    const { content: code, finishReason } = await streamCompletion(
+      [
         {
           role: "system",
           content: REVISION_PROMPT,
@@ -127,16 +180,13 @@ export const makeRevision = async (req: Request, res: Response) => {
           content: `Here is current website code: "${currentProject.current_code}" The user wants this change: "${enhancedPrompt}"`,
         },
       ],
-    });
-
-    const code = codeGenerationResponse.choices[0].message.content || "";
+      generation.signal,
+    );
     log.debug("makeRevision: code generated", {
       projectId,
       codeLength: code.length,
-      finishReason: codeGenerationResponse.choices[0].finish_reason,
+      finishReason,
     });
-
-    const finishReason = codeGenerationResponse.choices[0].finish_reason;
 
     // Empty output or output cut off by the token limit (truncated HTML must never be saved)
     if (!code || finishReason === "length") {
@@ -158,11 +208,18 @@ export const makeRevision = async (req: Request, res: Response) => {
         where: { id: userId },
         data: { credits: { increment: 5 } },
       });
+      await prisma.websiteProject.update({
+        where: { id: projectId },
+        data: { generationStatus: "FAILED" },
+      });
 
       return res
         .status(500)
         .json({ message: "Unable to generate the code, please try again" });
     }
+
+    // Stop pressed just as the model finished: don't save the result
+    generation.signal.throwIfAborted();
 
     const version = await prisma.version.create({
       data: {
@@ -192,35 +249,68 @@ export const makeRevision = async (req: Request, res: Response) => {
           .replace(/```$/g, "")
           .trim(),
         current_version_index: version.id,
+        generationStatus: "COMPLETED",
       },
     });
 
     log.info("makeRevision: done", { projectId, versionId: version.id });
     res.json({ message: "Changes made successfully" });
   } catch (error: any) {
-    log.error(
-      `makeRevision failed (status=${error?.status ?? "n/a"}, code=${error?.code ?? "n/a"}), refunding 5 credits`,
-      error,
-    );
-    await prisma.user.update({
-      where: { id: userId },
-      data: {
-        credits: { increment: 5 },
-      },
-    });
+    const stoppedByUser = generation?.signal.aborted ?? false;
+    if (stoppedByUser) {
+      log.info("makeRevision: stopped by user, refunding 5 credits", {
+        userId,
+        projectId: req.params.projectId,
+      });
+    } else {
+      log.error(
+        `makeRevision failed (status=${error?.status ?? "n/a"}, code=${error?.code ?? "n/a"}), refunding 5 credits`,
+        error,
+      );
+    }
+    if (creditsDeducted) {
+      await prisma.user.update({
+        where: { id: userId },
+        data: {
+          credits: { increment: 5 },
+        },
+      });
+    }
+    // Record the outcome so a page refresh shows the real state (not "still generating")
+    if (creditsDeducted) {
+      try {
+        await prisma.websiteProject.update({
+          where: { id: req.params.projectId as string },
+          data: { generationStatus: stoppedByUser ? "STOPPED" : "FAILED" },
+        });
+      } catch (statusError) {
+        log.error("makeRevision: failed to save generation status", statusError);
+      }
+    }
     // Tell the user in the chat so the UI isn't stuck on "Now making changes..."
     try {
       await prisma.conversation.create({
         data: {
           role: "assistant",
-          content: "Generation failed, please retry",
+          content: stoppedByUser
+            ? "Generation stopped"
+            : "Generation failed, please retry",
           projectId: req.params.projectId as string,
         },
       });
     } catch (convError) {
       log.error("makeRevision: failed to save failure message", convError);
     }
-    res.status(500).json({ message: error.message });
+    if (!res.headersSent) {
+      // 499 = client closed/cancelled the request
+      res
+        .status(stoppedByUser ? 499 : 500)
+        .json({ message: stoppedByUser ? "Generation stopped" : error.message });
+    }
+  } finally {
+    if (generation) {
+      endGeneration(userId as string, req.params.projectId as string, generation);
+    }
   }
 };
 

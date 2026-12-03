@@ -22,7 +22,7 @@ const App = () => {
     pathname.startsWith("/preview/");
   return (
     <div>
-      <Toaster/>
+      <Toaster theme="dark" />
       {!hideNavbar && <Navbar />}
       <Routes>
         <Route path="/" element={<Home />} />

@@ -38,11 +38,11 @@ const LoaderSteps = () => {
 
   const Icon = steps[current].icon;
   return (
-    <div className="w-full h-full flex flex-col items-center justify-center bg-gray-950 relative overflow-hidden text-white">
-      <div className="absolute inset-0 bg-linear-to-br from-blue-500/10 via-purple-500/10 to-fuchsia-500/10 blur-3xl animate-pulse"></div>
+    <div className="w-full h-full flex flex-col items-center justify-center bg-background relative overflow-hidden text-white">
+      <div className="absolute inset-0 bg-linear-to-br from-primary/10 via-secondary/10 to-primary/10 blur-3xl animate-pulse"></div>
       <div className="relative z-10 w-32 h-32 flex items-center justify-center">
-        <div className="absolute inset-0 rounded-full border border-indigo-400 animate-ping opacity-30"></div>
-        <div className="absolute inset-4 rounded-full border border-purple-400/20"></div>
+        <div className="absolute inset-0 rounded-full border border-primary animate-ping opacity-30"></div>
+        <div className="absolute inset-4 rounded-full border border-secondary/30"></div>
         <Icon className="w-8 h-8 text-white opacity-80 animate-bounce" />
       </div>
       {/* Step label - fade using transition only (no invisible start) */}

@@ -7,6 +7,7 @@ import userRouter from "./routes/userRoutes.js";
 import projectRouter from "./routes/projectRoutes.js";
 import { createLogger, requestLogger } from "./lib/logger.js";
 import { stripeWebhook } from "./controllers/stripeWebhook.js";
+import prisma from "./lib/prisma.js";
 
 const log = createLogger("server");
 const app = express();
@@ -53,6 +54,20 @@ process.on("unhandledRejection", (reason) => {
 process.on("uncaughtException", (error) => {
     log.error("Uncaught exception", error);
 });
+
+// Generations only live in this process's memory, so after a restart nothing can still be
+// running: mark leftover GENERATING projects as FAILED so the UI doesn't poll them forever.
+prisma.websiteProject
+    .updateMany({
+        where: { generationStatus: "GENERATING" },
+        data: { generationStatus: "FAILED" },
+    })
+    .then((result) => {
+        if (result.count > 0) {
+            log.warn(`Marked ${result.count} interrupted generation(s) as FAILED on startup`);
+        }
+    })
+    .catch((error) => log.error("Failed to reset interrupted generations", error));
 
 app.listen(port, () => {
     log.info(`Server is running at http://localhost:${port}`, {

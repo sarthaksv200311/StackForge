@@ -4,6 +4,8 @@ import openai, { AI_MODEL } from "../configs/openai.js";
 import { ENHANCE_CREATE_PROMPT, GENERATE_PROMPT } from "../configs/prompts.js";
 import { createLogger } from "../lib/logger.js";
 import Stripe from "stripe";
+import { endGeneration, startGeneration } from "../lib/generationRegistry.js";
+import { streamCompletion } from "../lib/streamCompletion.js";
 
 const log = createLogger("userController");
 
@@ -40,6 +42,10 @@ export const createUserProject = async (req: Request, res: Response) => {
   const userId = req.userId;
   // Set once the project row exists, so the catch block can post a failure message to its chat
   let createdProjectId: string | undefined;
+  // Aborted by stopProjectGeneration when the user presses stop
+  let generation: AbortController | undefined;
+  // Only refund in the catch block if the 5 credits were actually taken
+  let creditsDeducted = false;
   try {
     const { initial_prompt } = req.body;
     log.info("createUserProject: start", {
@@ -68,6 +74,7 @@ export const createUserProject = async (req: Request, res: Response) => {
     // Create a new project
     const project = await prisma.websiteProject.create({
       data: {
+        generationStatus: "GENERATING",
         name:
           initial_prompt.length > 50
             ? initial_prompt.substring(0, 47) + "..."
@@ -96,31 +103,36 @@ export const createUserProject = async (req: Request, res: Response) => {
       where: { id: userId },
       data: { credits: { decrement: 5 } },
     });
+    creditsDeducted = true;
 
     log.info("createUserProject: project created, credits deducted", {
       userId,
       projectId: project.id,
     });
     res.json({ projectId: project.id });
+    generation = startGeneration(userId, project.id);
 
     // Enhance user prompt
     log.debug("createUserProject: enhancing prompt", {
       projectId: project.id,
       model: AI_MODEL,
     });
-    const promptEnhancePrompt = await openai.chat.completions.create({
-      model: AI_MODEL,
-      messages: [
-        {
-          role: "system",
-          content: ENHANCE_CREATE_PROMPT,
-        },
-        {
-          role: "user",
-          content: initial_prompt,
-        },
-      ],
-    });
+    const promptEnhancePrompt = await openai.chat.completions.create(
+      {
+        model: AI_MODEL,
+        messages: [
+          {
+            role: "system",
+            content: ENHANCE_CREATE_PROMPT,
+          },
+          {
+            role: "user",
+            content: initial_prompt,
+          },
+        ],
+      },
+      { signal: generation.signal },
+    );
 
     const enhancePrompt = promptEnhancePrompt.choices[0].message.content;
     log.debug("createUserProject: prompt enhanced", {
@@ -150,9 +162,9 @@ export const createUserProject = async (req: Request, res: Response) => {
       projectId: project.id,
       model: AI_MODEL,
     });
-    const codeGenerationResponse = await openai.chat.completions.create({
-      model: AI_MODEL,
-      messages: [
+    // Streamed: a full page takes minutes on free models, which a fixed request timeout can't allow
+    const { content: code, finishReason } = await streamCompletion(
+      [
         {
           role: "system",
           content: GENERATE_PROMPT,
@@ -162,16 +174,16 @@ export const createUserProject = async (req: Request, res: Response) => {
           content: enhancePrompt || "",
         },
       ],
-    });
-
-    const code = codeGenerationResponse.choices[0].message.content || "";
+      generation.signal,
+    );
     log.debug("createUserProject: code generated", {
       projectId: project.id,
       codeLength: code.length,
-      finishReason: codeGenerationResponse.choices[0].finish_reason,
+      finishReason,
     });
 
-    if (!code) {
+    // Empty output or output cut off by the token limit (truncated HTML must never be saved)
+    if (!code || finishReason === "length") {
       log.warn(
         "createUserProject: model returned empty code, refunding credits",
         {
@@ -190,9 +202,16 @@ export const createUserProject = async (req: Request, res: Response) => {
         where: { id: userId },
         data: { credits: { increment: 5 } },
       });
+      await prisma.websiteProject.update({
+        where: { id: project.id },
+        data: { generationStatus: "FAILED" },
+      });
 
       return;
     }
+
+    // Stop pressed just as the model finished: don't save the result
+    generation.signal.throwIfAborted();
 
     // Create version of the project
     const version = await prisma.version.create({
@@ -220,6 +239,7 @@ export const createUserProject = async (req: Request, res: Response) => {
       data: {
         current_code: version.code,
         current_version_index: version.id,
+        generationStatus: "COMPLETED",
       },
     });
     log.info("createUserProject: done", {
@@ -227,23 +247,46 @@ export const createUserProject = async (req: Request, res: Response) => {
       versionId: version.id,
     });
   } catch (error: any) {
-    log.error(
-      `createUserProject failed (status=${error?.status ?? "n/a"}, code=${error?.code ?? "n/a"}), refunding 5 credits`,
-      error,
-    );
-    await prisma.user.update({
-      where: { id: userId },
-      data: {
-        credits: { increment: 5 },
-      },
-    });
+    const stoppedByUser = generation?.signal.aborted ?? false;
+    if (stoppedByUser) {
+      log.info("createUserProject: stopped by user, refunding 5 credits", {
+        userId,
+        projectId: createdProjectId,
+      });
+    } else {
+      log.error(
+        `createUserProject failed (status=${error?.status ?? "n/a"}, code=${error?.code ?? "n/a"}), refunding 5 credits`,
+        error,
+      );
+    }
+    if (creditsDeducted) {
+      await prisma.user.update({
+        where: { id: userId },
+        data: {
+          credits: { increment: 5 },
+        },
+      });
+    }
+    // Record the outcome so a page refresh shows the real state (not "still generating")
+    if (createdProjectId) {
+      try {
+        await prisma.websiteProject.update({
+          where: { id: createdProjectId },
+          data: { generationStatus: stoppedByUser ? "STOPPED" : "FAILED" },
+        });
+      } catch (statusError) {
+        log.error("createUserProject: failed to save generation status", statusError);
+      }
+    }
     // Tell the user in the chat so the editor isn't left waiting on a project that will never get code
     if (createdProjectId) {
       try {
         await prisma.conversation.create({
           data: {
             role: "assistant",
-            content: "Generation failed, please retry",
+            content: stoppedByUser
+              ? "Generation stopped"
+              : "Generation failed, please retry",
             projectId: createdProjectId,
           },
         });
@@ -253,6 +296,10 @@ export const createUserProject = async (req: Request, res: Response) => {
     }
     if (!res.headersSent) {
       res.status(500).json({ message: error.message });
+    }
+  } finally {
+    if (generation && userId && createdProjectId) {
+      endGeneration(userId, createdProjectId, generation);
     }
   }
 };

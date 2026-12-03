@@ -9,7 +9,7 @@ const Loading = () => {
   }, []);
   return (
     <div className="h-screen flex items-center justify-center">
-      <Loader2Icon className="size-7 animate-spin text-indigo-200" />
+      <Loader2Icon className="size-7 animate-spin text-primary" />
     </div>
   );
 };

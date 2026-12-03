@@ -15,6 +15,7 @@ import {
   XIcon,
 } from "lucide-react";
 import Sidebar from "../components/Sidebar";
+import Logo from "../components/Logo";
 import {
   ProjectPreview,
   type ProjectPreviewRef,
@@ -40,7 +41,6 @@ const Projects = () => {
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-
   const previewRef = useRef<ProjectPreviewRef>(null);
 
   const fetchProject = async () => {
@@ -54,7 +54,8 @@ const Projects = () => {
         versions: data.project?.versions?.length,
       });
       setProject(data.project);
-      setIsGenerating(data.project.current_code ? false : true);
+      // The server's status is the source of truth (survives refresh, stop and failures)
+      setIsGenerating(data.project.generationStatus === "GENERATING");
       setLoading(false);
     } catch (error: any) {
       toast.error(error?.response?.data?.message || error.message);
@@ -137,42 +138,44 @@ const Projects = () => {
   }, [session?.user]);
 
   useEffect(() => {
-    if (project && !project.current_code) {
-      log.info("Project has no code yet, polling every 10s", { projectId });
+    // Poll only while the server says a generation is running
+    if (project?.generationStatus === "GENERATING") {
+      log.info("Generation in progress, polling every 10s", { projectId });
       const intervalId = setInterval(fetchProject, 10000);
       return () => {
         log.debug("Stopped polling", { projectId });
         clearInterval(intervalId);
       };
     }
-  }, [project]);
+  }, [project?.generationStatus]);
 
   if (loading) {
     return (
       <>
         <div className="flex items-center justify-center h-screen">
-          <Loader2Icon className="size-7 animate-spin text-violet-200" />
+          <Loader2Icon className="size-7 animate-spin text-primary" />
         </div>
       </>
     );
   }
   return project ? (
-    <div className="flex flex-col h-screen w-full bg-gray-900 text-white">
+    <div className="flex flex-col h-screen w-full bg-card text-white">
       {/*builder navbar*/}
       <div className="flex max-sm:flex-col sm:items-center gap-4 px-4 py-2 no-scrollbar">
         {/* left */}
         <div className="flex items-center gap-2 sm:min-w-90 text-nowrap">
-          <img
-            src="/StackForgeFavicon.svg"
-            alt="logo"
-            className="h-6 cursor-pointer"
+          <button
+            type="button"
             onClick={() => navigate("/")}
-          />
+            aria-label="StackForge home"
+          >
+            <Logo markOnly className="[&>svg]:h-6 [&>svg]:w-6" />
+          </button>
           <div className="max-w-64 sm:max-w-xs">
             <p className="text-sm text-medium capitalize truncate">
               {project.name}
             </p>
-            <p className="text-xs text-gray-400 -mt-0.5">
+            <p className="text-xs text-muted-foreground -mt-0.5">
               Previewing last saved version
             </p>
           </div>
@@ -191,20 +194,20 @@ const Projects = () => {
           </div>
         </div>
         {/* middle */}
-        <div className="hidden sm:flex gap-2 bg-gray-950 p-1.5 rounded-md">
+        <div className="hidden sm:flex gap-2 bg-background p-1.5 rounded-md">
           <SmartphoneIcon
             onClick={() => setDevice("phone")}
-            className={`size-6 p-1 rounded cursor-pointer ${device === "phone" ? "bg-gray-700" : ""}`}
+            className={`size-6 p-1 rounded cursor-pointer ${device === "phone" ? "bg-accent" : ""}`}
           />
 
           <TabletIcon
             onClick={() => setDevice("tablet")}
-            className={`size-6 p-1 rounded cursor-pointer ${device === "tablet" ? "bg-gray-700" : ""}`}
+            className={`size-6 p-1 rounded cursor-pointer ${device === "tablet" ? "bg-accent" : ""}`}
           />
 
           <LaptopIcon
             onClick={() => setDevice("desktop")}
-            className={`size-6 p-1 rounded cursor-pointer ${device === "desktop" ? "bg-gray-700" : ""}`}
+            className={`size-6 p-1 rounded cursor-pointer ${device === "desktop" ? "bg-accent" : ""}`}
           />
         </div>
         {/* right */}
@@ -212,7 +215,7 @@ const Projects = () => {
           <button
             onClick={saveProject}
             disabled={isSaving}
-            className="max-sm:hidden bg-gray-800 hover:bg-gray-700 text-white px-3.5 py-1 flex items-center gap-2 rounded sm:rounded-sm transition-colors border border-gray-700"
+            className="max-sm:hidden bg-muted hover:bg-accent text-white px-3.5 py-1 flex items-center gap-2 rounded sm:rounded-sm transition-colors border border-border"
           >
             {isSaving ? (
               <Loader2Icon className="animate-spin" size={16} />
@@ -224,19 +227,19 @@ const Projects = () => {
           <Link
             target="_blank"
             to={`/preview/${projectId}`}
-            className="flex items-center gap-2 px-4 py-1 rounded sm:rounded-sm border border-gray-700 hover:border-gray-500 transition-colors"
+            className="flex items-center gap-2 px-4 py-1 rounded sm:rounded-sm border border-border hover:border-muted-foreground transition-colors"
           >
             <FullscreenIcon size={16} /> Preview
           </Link>
           <button
             onClick={downloadCode}
-            className="bg-linear-to-br from-blue-700 to-blue-600 hover:from-blue-600 hover:to-blue-500 text-white px-3.5 py-1 flex items-center gap-2 rounded sm:rounded-sm transition-colors"
+            className="bg-primary hover:opacity-90 text-white px-3.5 py-1 flex items-center gap-2 rounded sm:rounded-sm transition-colors"
           >
             <ArrowBigDownDash size={16} /> Download
           </button>
           <button
             onClick={togglePublish}
-            className="bg-linear-to-br from-indigo-700 to-indigo-600 hover:from-indigo-600 hover:to-indigo-500 text-white px-3.5 py-1 flex items-center gap-2 rounded sm:rounded-sm transition-colors"
+            className="bg-brand hover:opacity-90 text-white px-3.5 py-1 flex items-center gap-2 rounded sm:rounded-sm transition-colors"
           >
             {project.isPublished ? (
               <EyeOffIcon size={16} />
@@ -268,7 +271,7 @@ const Projects = () => {
     </div>
   ) : (
     <div className="flex items-center justify-center h-screen">
-      <p className="text-2xl font-medium text-gray-200">
+      <p className="text-2xl font-medium text-foreground/80">
         Unable to Load Project
       </p>
     </div>

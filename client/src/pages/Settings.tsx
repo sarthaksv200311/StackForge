@@ -10,22 +10,22 @@ const Settings = () => {
       <AccountSettingsCards
         classNames={{
           card: {
-            base: "bg-black/10 ring ring-indigo-950 max-w-xl mx-auto",
-            footer: "bg-black/10 ring ring-indigo-950",
+            base: "bg-card/60 ring ring-border max-w-xl mx-auto",
+            footer: "bg-card/60 ring ring-border",
           },
         }}
       />
       <div className="w-full">
         <ChangePasswordCard
           classNames={{
-            base: "bg-black/10 ring ring-indigo-950 max-w-xl mx-auto",
-            footer: "bg-black/10 ring ring-indigo-950",
+            base: "bg-card/60 ring ring-border max-w-xl mx-auto",
+            footer: "bg-card/60 ring ring-border",
           }}
         />
       </div>
       <div className="w-full">
         <DeleteAccountCard classNames={{
-            base: 'bg-black/10 ring ring-indigo-950 max-w-xl mx-auto'
+            base: 'bg-card/60 ring ring-border max-w-xl mx-auto'
         }}/>
       </div>
     </div>

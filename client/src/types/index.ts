@@ -34,4 +34,13 @@ export interface Project {
     conversation: Message[];
     versions: Version[];
     current_version_index: string;
+    generationStatus?: GenerationStatus;
 }
+
+// Mirrors the server's GenerationStatus enum (prisma/schema.prisma)
+export type GenerationStatus =
+    | "IDLE"
+    | "GENERATING"
+    | "STOPPED"
+    | "COMPLETED"
+    | "FAILED";

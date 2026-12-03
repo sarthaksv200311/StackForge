@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { assets } from "../assets/assets";
+import Logo from "./Logo";
 import { Link, useNavigate } from "react-router-dom";
 import { authClient } from "@/lib/auth-client";
 import { UserButton } from "@daveyplate/better-auth-ui";
@@ -36,30 +36,25 @@ const Navbar = () => {
 
   return (
     <>
-      <nav className="z-50 flex items-center justify-between w-full py-4 px-4 md:px-16 lg:px-24 xl:px-32 backdrop-blur border-b border-[#1F2A44] text-white bg-[#0B1020]/70">
-        <Link to="/">
-          {/* Only increased size */}
-          <img
-            src={assets.logo}
-            alt="logo"
-            className="h-10 w-auto sm:h-12 object-contain"
-          />
+      <nav className="z-50 flex items-center justify-between w-full py-4 px-4 md:px-16 lg:px-24 xl:px-32 backdrop-blur border-b border-border text-white bg-surface/70">
+        <Link to="/" aria-label="StackForge home">
+          <Logo />
         </Link>
 
         <div className="hidden md:flex items-center gap-8 transition duration-500">
-          <Link className="hover:text-[#4F7CFF] transition" to="/">
+          <Link className="hover:text-primary transition" to="/">
             Home
           </Link>
 
-          <Link className="hover:text-[#4F7CFF] transition" to="/projects">
+          <Link className="hover:text-primary transition" to="/projects">
             My Projects
           </Link>
 
-          <Link className="hover:text-[#4F7CFF] transition" to="/community">
+          <Link className="hover:text-primary transition" to="/community">
             Community
           </Link>
 
-          <Link className="hover:text-[#4F7CFF] transition" to="/pricing">
+          <Link className="hover:text-primary transition" to="/pricing">
             Pricing
           </Link>
         </div>
@@ -68,14 +63,14 @@ const Navbar = () => {
           {!session?.user ? (
             <button
               onClick={() => navigate("/auth/signin")}
-              className="px-6 py-1.5 max-sm:text-sm bg-gradient-to-r from-[#4F7CFF] to-[#7C4DFF] active:scale-95 hover:opacity-90 transition rounded"
+              className="px-6 py-1.5 max-sm:text-sm bg-brand active:scale-95 hover:opacity-90 transition rounded"
             >
               Get started
             </button>
           ) : (
             <>
-              <button className="bg-white/10 px-5 py-1.5 text-xs sm:text-sm border text-gray-200 rounded-full">
-                Credits : <span className="text-indigo-300">{credits}</span>
+              <button className="bg-white/10 px-5 py-1.5 text-xs sm:text-sm border text-foreground/80 rounded-full">
+                Credits : <span className="text-primary">{credits}</span>
               </button>
               <UserButton size="icon" />
             </>
@@ -107,7 +102,7 @@ const Navbar = () => {
 
       {/* Mobile Menu */}
       {menuOpen && (
-        <div className="fixed inset-0 z-[100] bg-[#060816]/95 text-white backdrop-blur flex flex-col items-center justify-center text-lg gap-8 md:hidden transition-transform duration-300">
+        <div className="fixed inset-0 z-[100] bg-background/95 text-white backdrop-blur flex flex-col items-center justify-center text-lg gap-8 md:hidden transition-transform duration-300">
           <Link to="/" onClick={() => setMenuOpen(false)}>
             Home
           </Link>
@@ -125,7 +120,7 @@ const Navbar = () => {
           </Link>
 
           <button
-            className="active:ring-3 active:ring-white aspect-square size-10 p-1 items-center justify-center bg-gradient-to-r from-[#4F7CFF] to-[#7C4DFF] hover:opacity-90 transition rounded-md flex"
+            className="active:ring-3 active:ring-white aspect-square size-10 p-1 items-center justify-center bg-brand hover:opacity-90 transition rounded-md flex"
             onClick={() => setMenuOpen(false)}
           >
             <svg
@@ -147,9 +142,9 @@ const Navbar = () => {
       )}
 
       {/* StackForge Background */}
-      <div className="absolute inset-0 -z-10 overflow-hidden bg-[#060816]">
-        <div className="absolute top-0 left-0 w-[500px] h-[500px] bg-[#4F7CFF]/20 rounded-full blur-[150px]" />
-        <div className="absolute bottom-0 right-0 w-[500px] h-[500px] bg-[#7C4DFF]/20 rounded-full blur-[150px]" />
+      <div className="absolute inset-0 -z-10 overflow-hidden bg-background">
+        <div className="absolute top-0 left-0 w-[500px] h-[500px] bg-primary/20 rounded-full blur-[150px]" />
+        <div className="absolute bottom-0 right-0 w-[500px] h-[500px] bg-secondary/20 rounded-full blur-[150px]" />
       </div>
     </>
   );
