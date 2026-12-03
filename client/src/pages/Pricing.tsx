@@ -6,18 +6,18 @@ import { toast } from "sonner";
 import api from "@/configs/axios";
 
 interface Plan {
-  id: String;
-  name: String;
-  price: String;
-  credits: Number;
+  id: string;
+  name: string;
+  price: string;
+  credits: number;
   description: string;
   features: string[];
 }
 
 const Pricing = () => {
   const { data: session } = authClient.useSession();
-  const [plans, setPlans] = useState<Plan[]>(appPlans);
-  const handlePurchase = async (planId) => {
+  const [plans] = useState<Plan[]>(appPlans);
+  const handlePurchase = async (planId: string) => {
     try {
       if (!session?.user) {
         return toast("Please login to purchase credits");

@@ -6,6 +6,7 @@ import { createLogger } from "../lib/logger.js";
 import Stripe from "stripe";
 import { endGeneration, startGeneration } from "../lib/generationRegistry.js";
 import { streamCompletion } from "../lib/streamCompletion.js";
+import { keepAlive } from "../lib/keepAlive.js";
 
 const log = createLogger("userController");
 
@@ -46,6 +47,8 @@ export const createUserProject = async (req: Request, res: Response) => {
   let generation: AbortController | undefined;
   // Only refund in the catch block if the 5 credits were actually taken
   let creditsDeducted = false;
+  // Keeps a serverless function alive after res.json() while the AI generation finishes
+  let releaseKeepAlive: (() => void) | undefined;
   try {
     const { initial_prompt } = req.body;
     log.info("createUserProject: start", {
@@ -109,6 +112,7 @@ export const createUserProject = async (req: Request, res: Response) => {
       userId,
       projectId: project.id,
     });
+    releaseKeepAlive = keepAlive();
     res.json({ projectId: project.id });
     generation = startGeneration(userId, project.id);
 
@@ -301,6 +305,7 @@ export const createUserProject = async (req: Request, res: Response) => {
     if (generation && userId && createdProjectId) {
       endGeneration(userId, createdProjectId, generation);
     }
+    releaseKeepAlive?.();
   }
 };
 

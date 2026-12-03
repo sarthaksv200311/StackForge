@@ -55,6 +55,10 @@ process.on("uncaughtException", (error) => {
     log.error("Uncaught exception", error);
 });
 
+// Vercel runs this file as a serverless function (via api/index.ts): it imports `app` and handles
+// requests itself, so there is no long-lived process to listen on a port or to reset on startup
+// (a cold start there must NOT mark generations running on other instances as FAILED).
+if (!process.env.VERCEL) {
 // Generations only live in this process's memory, so after a restart nothing can still be
 // running: mark leftover GENERATING projects as FAILED so the UI doesn't poll them forever.
 prisma.websiteProject
@@ -75,3 +79,6 @@ app.listen(port, () => {
         trustedOrigins: corsOptions.origin,
     });
 });
+}
+
+export default app;

@@ -1,15 +1,12 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
-import { dummyProjects } from "../assets/assets";
 import { Loader2Icon } from "lucide-react";
 import { ProjectPreview } from "../components/ProjectPreview";
 import type { Project, Version } from "../types";
-import { createLogger } from "../lib/logger";
 import api from "@/configs/axios";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 
-const log = createLogger("Preview");
 
 const Preview = () => {
   const { data: session, isPending } = authClient.useSession();

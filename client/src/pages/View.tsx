@@ -1,14 +1,11 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { dummyProjects } from "../assets/assets";
 import { Loader2Icon } from "lucide-react";
 import { ProjectPreview } from "../components/ProjectPreview";
 import type { Project } from "../types";
-import { createLogger } from "../lib/logger";
 import api from "@/configs/axios";
 import { toast } from "sonner";
 
-const log = createLogger("View");
 
 const View = () => {
   const { projectId } = useParams();
