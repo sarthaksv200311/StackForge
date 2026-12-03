@@ -1,39 +1,65 @@
+import api from "@/configs/axios";
+import { authClient } from "@/lib/auth-client";
 import { Loader2Icon } from "lucide-react";
 import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
+import { createLogger, describeError } from "@/lib/logger";
+
+const log = createLogger("Home");
 
 const Home = () => {
+  const { data: session } = authClient.useSession();
+  const navigate = useNavigate();
+
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
 
   const onSubmitHandler = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    setLoading(true);
+    try {
+      if (!session?.user) {
+        log.warn("Submit blocked: user not signed in");
+        return toast.error("Please sign in to create a project");
+      } else if (!input.trim()) {
+        log.warn("Submit blocked: empty prompt");
+        return toast.error("Please enter a message");
+      }
 
-    // Simulate API call
-    setTimeout(() => {
+      setLoading(true);
+      log.info("Creating project", { promptLength: input.length });
+      const { data } = await api.post("/api/user/project", {
+        initial_prompt: input,
+      });
+
       setLoading(false);
-    }, 3000);
+      log.info("Project created, navigating", { projectId: data.projectId });
+      navigate(`/projects/${data.projectId}`);
+    } catch (error: any) {
+      setLoading(false);
+      toast.error(error?.response?.data?.message || error.message);
+      log.error("Create project failed", describeError(error));
+    }
   };
 
   return (
     <section className="relative flex flex-col items-center text-white text-sm pb-20 px-4 font-poppins overflow-hidden">
-
       {/* Background Glow */}
-      <div className="absolute inset-0 -z-10 bg-[#060816]">
-        <div className="absolute top-10 left-[-150px] h-[420px] w-[420px] rounded-full bg-[#4F7CFF]/20 blur-[120px]" />
-        <div className="absolute bottom-0 right-[-150px] h-[420px] w-[420px] rounded-full bg-[#7C4DFF]/20 blur-[120px]" />
+      <div className="absolute inset-0 -z-10 bg-background">
+        <div className="absolute top-10 left-[-150px] h-[420px] w-[420px] rounded-full bg-primary/20 blur-[120px]" />
+        <div className="absolute bottom-0 right-[-150px] h-[420px] w-[420px] rounded-full bg-secondary/20 blur-[120px]" />
       </div>
 
       <a
         href="#"
-        className="flex items-center gap-2 border border-[var(--border)] bg-[var(--surface)]/60 backdrop-blur rounded-full p-1 pr-3 text-sm mt-20"
+        className="flex items-center gap-2 border border-border bg-surface/60 backdrop-blur rounded-full p-1 pr-3 text-sm mt-20"
       >
-        <span className="bg-gradient-to-r from-[#4F7CFF] to-[#7C4DFF] text-xs px-3 py-1 rounded-full">
+        <span className="bg-brand text-xs px-3 py-1 rounded-full">
           NEW
         </span>
 
-        <p className="flex items-center gap-2 text-slate-300">
+        <p className="flex items-center gap-2 text-foreground/80">
           <span>Build your next full-stack app with AI</span>
 
           <svg
@@ -57,7 +83,7 @@ const Home = () => {
 
       <h1 className="text-center text-[40px] leading-[48px] md:text-6xl md:leading-[70px] mt-4 font-semibold max-w-3xl">
         Your{" "}
-        <span className="bg-gradient-to-r from-[#4F7CFF] to-[#7C4DFF] bg-clip-text text-transparent">
+        <span className="text-brand">
           AI
         </span>{" "}
         software engineer,
@@ -65,27 +91,25 @@ const Home = () => {
         always ready.
       </h1>
 
-      <p className="text-center text-base text-slate-400 max-w-md mt-2">
+      <p className="text-center text-base text-muted-foreground max-w-md mt-2">
         Design, generate, and customize full-stack applications in minutes with
         your AI software engineer.
       </p>
 
       <form
         onSubmit={onSubmitHandler}
-        className="bg-[var(--surface)]/70 max-w-2xl w-full rounded-xl p-4 mt-10 border border-[var(--border)] focus-within:ring-2 ring-[#4F7CFF] backdrop-blur transition-all"
+        className="bg-surface/70 max-w-2xl w-full rounded-xl p-4 mt-10 border border-border focus-within:ring-2 ring-primary backdrop-blur transition-all"
       >
         <textarea
           onChange={(e) => setInput(e.target.value)}
-          className="bg-transparent outline-none text-slate-300 placeholder:text-slate-500 resize-none w-full"
+          className="bg-transparent outline-none text-foreground/80 placeholder:text-muted-foreground resize-none w-full"
           rows={4}
           placeholder="Describe the app you want StackForge to build..."
           required
           value={input}
         />
 
-        <button
-          className="ml-auto flex items-center gap-2 bg-gradient-to-r from-[#4F7CFF] to-[#7C4DFF] rounded-md px-4 py-2 hover:shadow-lg hover:shadow-[#4F7CFF]/20 transition-all"
-        >
+        <button className="ml-auto flex items-center gap-2 bg-brand rounded-md px-4 py-2 hover:shadow-lg hover:shadow-primary/20 transition-all">
           {!loading ? (
             "Create with AI"
           ) : (
